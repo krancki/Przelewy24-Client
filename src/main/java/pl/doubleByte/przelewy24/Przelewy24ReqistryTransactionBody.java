@@ -1,10 +1,12 @@
 package pl.doubleByte.przelewy24;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import lombok.Builder;
 
 import java.util.List;
 
-@Builder
+@JsonInclude(JsonInclude.Include.NON_NULL)
+@Builder(toBuilder = true)
 record Przelewy24ReqistryTransactionBody(
     String merchantId,   //Required
     String posId,   //Required
@@ -44,8 +46,12 @@ record Przelewy24ReqistryTransactionBody(
     String encoding,
     String methodRefId,
     List<CartItem> cart,
-    Additional additional
+    Additional additional,
+    SplitPayment splitPaymentDetails
 ) {
+
+    record SplitPayment(int vatAmount, String invoiceNumber, String nip, String iban) {
+    }
 
     @Builder
     record CartItem(

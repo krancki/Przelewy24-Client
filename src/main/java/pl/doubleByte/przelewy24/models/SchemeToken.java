@@ -1,19 +1,21 @@
 package pl.doubleByte.przelewy24.models;
 
+import lombok.ToString;
 import lombok.Value;
 
 import java.util.Optional;
 
 @Value
 public class SchemeToken {
+    @ToString.Exclude
     String pan;
     Integer expYear;
     Integer expMonth;
+    @ToString.Exclude
     String securityCode;
     String eci;
     String type;
 
-    // Constructor for backward compatibility
     private SchemeToken(String pan, Integer expYear, Integer expMonth, String securityCode, String eci, String type) {
         this.pan = pan;
         this.expYear = expYear;

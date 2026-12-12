@@ -13,6 +13,6 @@ record PaymentVerificationResponse(
 
     boolean isSuccess()
     {
-        return data != null && data.status().equals("success");
+        return data != null && "success".equals(data.status());
     }
 }

@@ -1,18 +1,20 @@
 package pl.doubleByte.przelewy24.models;
 
+import lombok.ToString;
 import lombok.Value;
 
 import java.util.Optional;
 
 @Value
 public class Card {
+    @ToString.Exclude
     String pan;
     Integer expYear;
     Integer expMonth;
     String clientName;
+    @ToString.Exclude
     String securityCode;
 
-    // Constructor for backward compatibility
     private Card(String pan, Integer expYear, Integer expMonth, String clientName, String securityCode) {
         this.pan = pan;
         this.expYear = expYear;

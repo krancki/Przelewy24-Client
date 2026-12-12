@@ -1,11 +1,21 @@
 package pl.doubleByte.przelewy24;
 
+import pl.doubleByte.przelewy24.facade.BlikAlias;
+import pl.doubleByte.przelewy24.facade.BlikAliasChargeData;
+import pl.doubleByte.przelewy24.facade.BlikCodeChargeData;
+import pl.doubleByte.przelewy24.facade.BlikRecurring;
+import pl.doubleByte.przelewy24.facade.CardPaymentData;
 import pl.doubleByte.przelewy24.facade.RefundPaymentData;
 import pl.doubleByte.przelewy24.facade.RegistryTransferData;
+import pl.doubleByte.przelewy24.facade.SplitPaymentDetails;
+import pl.doubleByte.przelewy24.facade.SplitPaymentTransferData;
 import pl.doubleByte.przelewy24.facade.VerificationData;
 import pl.doubleByte.przelewy24.models.*;
 
-import java.math.BigDecimal;
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
+import java.time.YearMonth;
+import java.time.format.DateTimeFormatter;
 import java.util.Optional;
 
 class Przelewy24RequestBodyMapper {
@@ -26,7 +36,7 @@ class Przelewy24RequestBodyMapper {
         String sessionId = data.getPurchaseId().getValue();
         int merchantId = merchant.getMerchantId().getValue();
         int posId = merchant.getPosId().getValue();
-        int amount = payment.getPrice().multiply(new BigDecimal(100)).intValue();
+        int amount = Przelewy24AmountConverter.toPositiveMinorUnits(payment.getPrice());
 
         String sign = checkSumCalculator.calculateCheckSumForRegistryTransaction(
                 sessionId,
@@ -58,10 +68,10 @@ class Przelewy24RequestBodyMapper {
 
                 .timeLimit(payment.getTransactionTimeLimit().orElse(null))
                 .channel(payment.getPaymentType().orElse(null))
-                .waitForResult(payment.isWaitForResult()) // waitForResult
+                .waitForResult(payment.isWaitForResult())
                 .regulationAccept(payment.getRegulationAccept().orElse(false))
 
-                .shipping(payment.getShippingCost().map(BigDecimal::intValue).orElse(null)) // shipping
+                .shipping(payment.getShippingCost().map(Przelewy24AmountConverter::toNonNegativeMinorUnits).orElse(null))
                 .transferLabel(merchant.getTransferLabel().orElse(null))
                 .mobileLib(merchant.getMobileLib().orElse(null))
                 .sdkVersion(merchant.getSdkVersion().orElse(null))
@@ -132,7 +142,7 @@ class Przelewy24RequestBodyMapper {
         }
 
         String separator = url.contains("?") ? "&" : "?";
-        return url + separator + "purchaseId=" + sessionId;
+        return url + separator + "purchaseId=" + URLEncoder.encode(sessionId, StandardCharsets.UTF_8);
     }
 
     public Przelewy24VerifyPaymentBody preparePaymentVerificationBody(VerificationData verificationData, Przelewy24Properties przelewy24Properties) {
@@ -143,7 +153,7 @@ class Przelewy24RequestBodyMapper {
 
         int merchantId = merchantDetails.getMerchantId().getValue();
         int posId = merchantDetails.getPosId().getValue();
-        int amount = verificationData.getPrice().multiply(new BigDecimal(100)).intValue();
+        int amount = Przelewy24AmountConverter.toPositiveMinorUnits(verificationData.getPrice());
         String sign = checkSumCalculator.calculateCheckSumForVerifyTransaction(
                 sessionId,
                 verificationData.getOrderId(),
@@ -170,11 +180,73 @@ class Przelewy24RequestBodyMapper {
                         .map(it -> new Przelewy24RefundPaymentBody.RefundsEntry(
                                 it.getOrderId().getValue().toString(),
                                 it.getPaymentPurchaseId().getValue(),
-                                it.getRefundAmount().multiply(new BigDecimal(100)).intValue(),
+                                Przelewy24AmountConverter.toPositiveMinorUnits(it.getRefundAmount()),
                                 it.getDescription()))
                         .toList(),
                 verificationData.getRefundId().getValue().toString(),
                 przelewy24Properties.getUrlToUpdateRefundStatus()
         );
+    }
+
+    public Przelewy24ReqistryTransactionBody prepareSplitPaymentTransaction(SplitPaymentTransferData data, Przelewy24Properties properties) {
+        SplitPaymentDetails details = data.getSplitPaymentDetails();
+        if (details == null) {
+            throw new IllegalArgumentException("Split payment details are required");
+        }
+        Przelewy24ReqistryTransactionBody body = prepareRegistryTransaction(data.toRegistryTransferData(), properties);
+        return body.toBuilder()
+                .splitPaymentDetails(new Przelewy24ReqistryTransactionBody.SplitPayment(
+                        Przelewy24AmountConverter.toNonNegativeMinorUnits(details.getVatAmount()),
+                        details.getInvoiceNumber(),
+                        details.getNip(),
+                        details.getIban()))
+                .build();
+    }
+
+    public Przelewy24CardPayBody prepareCardPayBody(CardPaymentData data) {
+        return new Przelewy24CardPayBody(
+                data.getTransactionToken().getValue(),
+                data.getCardNumber(),
+                formatCardDate(data.getExpiryDate()),
+                data.getCvv(),
+                data.getCardHolderName()
+        );
+    }
+
+    public Przelewy24BlikChargeByCodeBody prepareBlikChargeByCodeBody(BlikCodeChargeData data) {
+        return new Przelewy24BlikChargeByCodeBody(
+                data.getToken().getValue(),
+                data.getBlikCode(),
+                data.getAlias().map(BlikAlias::getValue).orElse(null),
+                data.getAlias().map(BlikAlias::getLabel).orElse(null),
+                data.getRecurring().map(this::mapRecurring).orElse(null)
+        );
+    }
+
+    public Przelewy24BlikChargeByAliasBody prepareBlikChargeByAliasBody(BlikAliasChargeData data) {
+        return new Przelewy24BlikChargeByAliasBody(
+                data.getToken().getValue(),
+                data.isChargedByAlternativeKey() ? "alternativeKey" : "alias",
+                data.getAlternativeKey().orElse(null),
+                data.getAliasOverride().map(BlikAlias::getValue).orElse(null),
+                data.getAliasOverride().map(BlikAlias::getLabel).orElse(null),
+                data.getRecurring().map(this::mapRecurring).orElse(null)
+        );
+    }
+
+    private Przelewy24RecurringBody mapRecurring(BlikRecurring recurring) {
+        return new Przelewy24RecurringBody(
+                recurring.getType(),
+                recurring.getExpirationDate().format(DateTimeFormatter.ISO_OFFSET_DATE_TIME),
+                recurring.getFrequency().orElse(null),
+                recurring.getTotalLimitAmount().map(Przelewy24AmountConverter::toPositiveMinorUnits).orElse(null),
+                recurring.getLimitAmount().map(Przelewy24AmountConverter::toPositiveMinorUnits).orElse(null),
+                recurring.getTotalLimitCount().orElse(null),
+                recurring.getAvailableBanks().orElse(null)
+        );
+    }
+
+    private static String formatCardDate(YearMonth expiryDate) {
+        return String.format("%02d%04d", expiryDate.getMonthValue(), expiryDate.getYear());
     }
 }
