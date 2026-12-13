@@ -50,8 +50,8 @@ public class InMemoryPrzelewy24ApiClient implements Przelewy24ApiClient {
     }
 
     @Override
-    public List<PaymentMethodInfo> getPaymentMethods(PaymentMethodsQuery query) {
-        return List.of();
+    public PaymentMethods getPaymentMethods(PaymentMethodsQuery query) {
+        return new PaymentMethods(List.of(), List.of());
     }
 
     @Override

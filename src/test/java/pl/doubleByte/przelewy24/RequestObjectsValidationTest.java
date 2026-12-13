@@ -7,6 +7,7 @@ import pl.doubleByte.przelewy24.facade.CardPaymentData;
 import pl.doubleByte.przelewy24.facade.SplitPaymentDetails;
 import pl.doubleByte.przelewy24.facade.TransactionHistoryQuery;
 import pl.doubleByte.przelewy24.facade.TransactionToken;
+import pl.doubleByte.przelewy24.models.AdditionalDetails;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -104,5 +105,28 @@ class RequestObjectsValidationTest {
                 .build())
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("NIP");
+    }
+
+    @Test
+    void shouldRejectTransferLabelLongerThan20Characters() {
+        // when & then
+        assertThatThrownBy(() -> SampleRequests.paymentDetails().withoutMethod().transferLabel("123456789012345678901").build())
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("Transfer label");
+    }
+
+    @Test
+    void shouldRequireShippingOrPsuInAdditionalDetails() {
+        // when & then
+        assertThatThrownBy(() -> new AdditionalDetails(null, null))
+                .isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
+    void shouldRequireCustomerIpAndUserAgentInPsu() {
+        // when & then
+        assertThatThrownBy(() -> new AdditionalDetails.PSU(" ", "Mozilla/5.0"))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("IP");
     }
 }

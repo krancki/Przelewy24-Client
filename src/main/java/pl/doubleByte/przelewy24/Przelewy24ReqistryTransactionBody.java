@@ -33,10 +33,11 @@ record Przelewy24ReqistryTransactionBody(
     String urlReturn,  //Required
 
     String urlStatus,
+    String urlCardPaymentNotification,
     Integer timeLimit,
     Integer channel,
-    boolean waitForResult,
-    boolean regulationAccept,
+    Boolean waitForResult,
+    Boolean regulationAccept,
 
     Integer shipping,
     String transferLabel,
@@ -53,6 +54,7 @@ record Przelewy24ReqistryTransactionBody(
     record SplitPayment(int vatAmount, String invoiceNumber, String nip, String iban) {
     }
 
+    @JsonInclude(JsonInclude.Include.NON_NULL)
     @Builder
     record CartItem(
         String sellerId,
@@ -64,11 +66,13 @@ record Przelewy24ReqistryTransactionBody(
         String number
     ) {}
 
+    @JsonInclude(JsonInclude.Include.NON_NULL)
     @Builder
     record Additional(
         Shipping shipping,
         PSU PSU
     ) {
+        @JsonInclude(JsonInclude.Include.NON_NULL)
         @Builder
         record Shipping(
             Integer type,
@@ -77,6 +81,7 @@ record Przelewy24ReqistryTransactionBody(
             String city,
             String country
         ) {}
+        @JsonInclude(JsonInclude.Include.NON_NULL)
         @Builder
         record PSU(
             String IP,

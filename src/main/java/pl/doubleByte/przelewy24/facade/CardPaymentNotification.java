@@ -18,4 +18,11 @@ public record CardPaymentNotification(
         boolean liabilityshift,
         String sign
 ) {
+
+    @Override
+    public String toString() {
+        return "CardPaymentNotification[amount=" + amount + ", threeDs=" + threeDs + ", method=" + method
+                + ", orderId=" + orderId + ", sessionId=" + sessionId + ", bin=" + bin + ", maskedCCNumber=" + maskedCCNumber
+                + ", ccExp=" + ccExp + ", cardCountry=" + cardCountry + ", risk=" + risk + ", liabilityshift=" + liabilityshift + "]";
+    }
 }

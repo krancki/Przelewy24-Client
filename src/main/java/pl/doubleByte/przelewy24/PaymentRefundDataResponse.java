@@ -9,4 +9,7 @@ record PaymentRefundDataResponse(
         String message
 ) {
 
+    boolean isRejected() {
+        return !status;
+    }
 }

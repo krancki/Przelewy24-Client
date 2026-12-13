@@ -8,4 +8,9 @@ public record CardInfo(
         String cardDate,
         String hash
 ) {
+
+    @Override
+    public String toString() {
+        return "CardInfo[bin=" + bin + ", mask=" + mask + ", cardType=" + cardType + ", cardDate=" + cardDate + "]";
+    }
 }

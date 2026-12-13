@@ -19,7 +19,7 @@ import static com.github.tomakehurst.wiremock.client.WireMock.urlPathEqualTo;
 
 class Przelewy24ApiStubber {
 
-    static final String EXPECTED_AUTHORIZATION = "Basic MTExMTE6cmVwb3J0cy1rZXk=";
+    static final String EXPECTED_AUTHORIZATION = "Basic MjIyMjI6cmVwb3J0cy1rZXk=";
 
     private final WireMockServer server;
 
@@ -54,6 +54,22 @@ class Przelewy24ApiStubber {
         stub(put(urlEqualTo("/api/v1/transaction/verify")), 400, "{\"error\":\"Incorrect sign\",\"code\":400}");
     }
 
+    void shouldDenyPaymentVerificationAccess() {
+        stub(put(urlEqualTo("/api/v1/transaction/verify")), 401, "{\"error\":\"Incorrect authentication\",\"code\":401}");
+    }
+
+    void shouldReturnUnreadableRegistrationResponse() {
+        stub(post(urlEqualTo("/api/v1/transaction/register")), 200, "<html>maintenance</html>");
+    }
+
+    void shouldReturnRegistrationWithoutData() {
+        stub(post(urlEqualTo("/api/v1/transaction/register")), 200, "{\"responseCode\":0}");
+    }
+
+    void shouldReturnTransactionWithoutData() {
+        stub(get(urlPathEqualTo("/api/v1/transaction/by/sessionId/session-1")), 200, "{\"responseCode\":0}");
+    }
+
     void shouldReturnVerificationWithoutStatus() {
         stub(put(urlEqualTo("/api/v1/transaction/verify")), 200, "{\"data\":{},\"responseCode\":0}");
     }
@@ -62,6 +78,24 @@ class Przelewy24ApiStubber {
         stub(post(urlEqualTo("/api/v1/transaction/refund")), 201, """
                 {"data":[{"orderId":987654321,"sessionId":"session-1","amount":500,"description":"Zwrot","status":true,"message":"success"}],"responseCode":0}
                 """);
+    }
+
+    void shouldConfirmNoRefunds() {
+        stub(post(urlEqualTo("/api/v1/transaction/refund")), 201, "{\"data\":[],\"responseCode\":0}");
+    }
+
+    void shouldConfirmRefundWithoutData() {
+        stub(post(urlEqualTo("/api/v1/transaction/refund")), 201, "{\"responseCode\":0}");
+    }
+
+    void shouldConfirmRejectedRefund() {
+        stub(post(urlEqualTo("/api/v1/transaction/refund")), 201, """
+                {"data":[{"orderId":987654321,"sessionId":"session-1","amount":500,"description":"Zwrot","status":false,"message":"Amount too high"}],"responseCode":0}
+                """);
+    }
+
+    void shouldDenyCardChargeAccess() {
+        stub(post(urlEqualTo("/api/v1/card/charge")), 401, "{\"error\":\"Incorrect authentication\",\"code\":401}");
     }
 
     void shouldRejectRefundWithConflict() {
@@ -82,7 +116,7 @@ class Przelewy24ApiStubber {
         stub(get(urlPathEqualTo("/api/v1/payment/methods/pl")), 200, """
                 {"data":[{"name":"BLIK","id":154,"group":"Blik","subgroup":"Blik","status":true,"imgUrl":"https://img/blik.png",
                 "mobileImgUrl":"https://img/blik-m.png","mobile":true,
-                "availabilityHours":{"mondayToFriday":"00-24","saturday":"00-24","sunday":"00-24"}}],"agreements":[],"responseCode":0}
+                "availabilityHours":{"mondayToFriday":"00-24","saturday":"00-24","sunday":"00-24"}}],"agreements":["regulamin"],"responseCode":""}
                 """);
     }
 
@@ -138,6 +172,13 @@ class Przelewy24ApiStubber {
 
     void shouldRejectAmbiguousBlikAlias() {
         stub(post(urlEqualTo("/api/v1/paymentMethod/blik/chargeByAlias")), 409, "{\"error\":\"Alias is ambiguous\",\"code\":51}");
+    }
+
+    void shouldRejectAmbiguousBlikAliasWithAlternatives() {
+        stub(post(urlEqualTo("/api/v1/paymentMethod/blik/chargeByAlias")), 409, """
+                {"error":{"message":"Alias is ambiguous","alternativeKeys":[
+                {"alternativeKey":"key-1","label":"PKO BP"},{"alternativeKey":"key-2","label":"mBank"}]},"code":51}
+                """);
     }
 
     void shouldReturnBlikAliases(String path) {

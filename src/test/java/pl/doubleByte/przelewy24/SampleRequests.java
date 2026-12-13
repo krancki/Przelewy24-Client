@@ -9,6 +9,7 @@ import pl.doubleByte.przelewy24.facade.SplitPaymentDetails;
 import pl.doubleByte.przelewy24.facade.SplitPaymentTransferData;
 import pl.doubleByte.przelewy24.facade.TransactionToken;
 import pl.doubleByte.przelewy24.facade.VerificationData;
+import pl.doubleByte.przelewy24.models.AdditionalDetails;
 import pl.doubleByte.przelewy24.models.CustomerDetails;
 import pl.doubleByte.przelewy24.models.PaymentDetails;
 import pl.doubleByte.przelewy24.models.PaymentMethod;
@@ -39,6 +40,30 @@ final class SampleRequests {
                 .customerDetails(customer())
                 .paymentDetails(paymentDetails(price, null))
                 .build();
+    }
+
+    static RegistryTransferData registryTransfer(PaymentDetails paymentDetails) {
+        return RegistryTransferData.builder()
+                .withPurchaseId(PaymentPurchaseId.of(SESSION_ID))
+                .customerDetails(customer())
+                .paymentDetails(paymentDetails)
+                .build();
+    }
+
+    static RegistryTransferData registryTransferWithAdditional(AdditionalDetails additionalDetails) {
+        return RegistryTransferData.builder()
+                .withPurchaseId(PaymentPurchaseId.of(SESSION_ID))
+                .customerDetails(customer())
+                .paymentDetails(paymentDetails(new BigDecimal("12.34"), null))
+                .additionalDetails(additionalDetails)
+                .build();
+    }
+
+    static PaymentDetails.MethodStep paymentDetails() {
+        return PaymentDetails.builder()
+                .price(new BigDecimal("12.34"))
+                .currency("PLN")
+                .transactionDescription("Zakup");
     }
 
     static RegistryTransferData registryTransferWithShipping(BigDecimal shippingCost) {

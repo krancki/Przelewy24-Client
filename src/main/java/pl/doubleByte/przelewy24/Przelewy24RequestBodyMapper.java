@@ -61,10 +61,11 @@ class Przelewy24RequestBodyMapper {
                 .country(customer.getCountry())
                 .phone(customer.getPhone().orElse(null))
                 .language(customer.getLang())
-                .method(getPaymentMethod(payment.getMethod()))
+                .method(resolvePaymentMethod(payment))
 
                 .urlReturn(appendSessionIdToUrl(properties.getRedirectUserToUrlAfterPayment(), sessionId))
                 .urlStatus(properties.getUrlToUpdatePaymentStatus().orElse(null))
+                .urlCardPaymentNotification(properties.getUrlCardPaymentNotification().orElse(null))
 
                 .timeLimit(payment.getTransactionTimeLimit().orElse(null))
                 .channel(payment.getPaymentType().orElse(null))
@@ -72,32 +73,38 @@ class Przelewy24RequestBodyMapper {
                 .regulationAccept(payment.getRegulationAccept().orElse(false))
 
                 .shipping(payment.getShippingCost().map(Przelewy24AmountConverter::toNonNegativeMinorUnits).orElse(null))
-                .transferLabel(merchant.getTransferLabel().orElse(null))
+                .transferLabel(payment.getTransferLabel().or(merchant::getTransferLabel).orElse(null))
                 .mobileLib(merchant.getMobileLib().orElse(null))
                 .sdkVersion(merchant.getSdkVersion().orElse(null))
                 .sign(sign)
                 .encoding(merchant.getEncoding().orElse(null))
-                .methodRefId(merchant.getMethodRefId().orElse(null))
+                .methodRefId(payment.getMethodRefId().or(merchant::getMethodRefId).orElse(null))
                 .cart(data.getCartItems().isPresent() ? data.getCartItems().get().stream().map(this::mapCart).toList() : null)
                 .additional(additionalDetails.map(this::prepareAdditional).orElse(null))
                 .build();
     }
 
     private Przelewy24ReqistryTransactionBody.Additional prepareAdditional(AdditionalDetails additionalDetails) {
-        Shipping shipping = additionalDetails.getShipping();
-        AdditionalDetails.PSU psu = additionalDetails.getPsu();
         return Przelewy24ReqistryTransactionBody.Additional.builder()
-                .shipping(Przelewy24ReqistryTransactionBody.Additional.Shipping.builder()
-                        .type(mapShippingType(shipping.getType()))
-                        .address(shipping.getAddress())
-                        .zip(shipping.getZip())
-                        .city(shipping.getCity())
-                        .country(shipping.getCountry())
-                        .build())
-                .PSU(Przelewy24ReqistryTransactionBody.Additional.PSU.builder()
-                        .IP(psu.getIP())
-                        .userAgent(psu.getUserAgent())
-                        .build())
+                .shipping(additionalDetails.findShipping().map(Przelewy24RequestBodyMapper::mapShipping).orElse(null))
+                .PSU(additionalDetails.findPsu().map(Przelewy24RequestBodyMapper::mapPsu).orElse(null))
+                .build();
+    }
+
+    private static Przelewy24ReqistryTransactionBody.Additional.Shipping mapShipping(Shipping shipping) {
+        return Przelewy24ReqistryTransactionBody.Additional.Shipping.builder()
+                .type(mapShippingType(shipping.getType()))
+                .address(shipping.getAddress())
+                .zip(shipping.getZip())
+                .city(shipping.getCity())
+                .country(shipping.getCountry())
+                .build();
+    }
+
+    private static Przelewy24ReqistryTransactionBody.Additional.PSU mapPsu(AdditionalDetails.PSU psu) {
+        return Przelewy24ReqistryTransactionBody.Additional.PSU.builder()
+                .IP(psu.getIP())
+                .userAgent(psu.getUserAgent())
                 .build();
     }
 
@@ -122,6 +129,13 @@ class Przelewy24RequestBodyMapper {
                 .build();
     }
 
+
+    private Integer resolvePaymentMethod(PaymentDetails payment) {
+        if (payment.getMethodId().isPresent()) {
+            return payment.getMethodId().get();
+        }
+        return payment.getMethod().map(this::getPaymentMethod).orElse(null);
+    }
 
     public int getPaymentMethod(PaymentMethod paymentMethod) {
         return switch (paymentMethod) {
@@ -183,7 +197,7 @@ class Przelewy24RequestBodyMapper {
                                 Przelewy24AmountConverter.toPositiveMinorUnits(it.getRefundAmount()),
                                 it.getDescription()))
                         .toList(),
-                verificationData.getRefundId().getValue().toString(),
+                verificationData.getRefundId().getValue().toString().replace("-", ""),
                 przelewy24Properties.getUrlToUpdateRefundStatus()
         );
     }
@@ -195,6 +209,11 @@ class Przelewy24RequestBodyMapper {
         }
         Przelewy24ReqistryTransactionBody body = prepareRegistryTransaction(data.toRegistryTransferData(), properties);
         return body.toBuilder()
+                .waitForResult(null)
+                .regulationAccept(null)
+                .mobileLib(null)
+                .additional(null)
+                .urlCardPaymentNotification(null)
                 .splitPaymentDetails(new Przelewy24ReqistryTransactionBody.SplitPayment(
                         Przelewy24AmountConverter.toNonNegativeMinorUnits(details.getVatAmount()),
                         details.getInvoiceNumber(),
